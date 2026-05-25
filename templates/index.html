@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ATS Resume Builder</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --good: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .container { max-width: 980px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 {
+    font-size: 32px;
+    margin: 0 0 6px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header p { color: var(--muted); margin: 0; font-size: 14px; }
+  .mode-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+  }
+  .mode-badge.openai { background: #14532d; color: #bbf7d0; border-color: #166534; }
+  .mode-badge.local  { background: #1e293b; color: var(--muted); }
+  .warning {
+    background: #78350f;
+    color: #fde68a;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.25);
+  }
+  label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+  .hint { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"], textarea, input[type="file"] {
+    width: 100%;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 160px; }
+  input[type="text"]:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .row { margin-bottom: 16px; }
+  .file-drop {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .file-drop:hover { border-color: var(--accent); }
+  .file-drop input { display: none; }
+  .file-drop-text { color: var(--muted); }
+  .file-drop.has-file { border-color: var(--good); }
+  button {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #0f172a;
+    border: none;
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+    width: 100%;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary {
+    background: var(--good);
+    color: white;
+  }
+  .results { display: none; }
+  .results.visible { display: block; }
+  .score-row { display: flex; gap: 16px; margin-bottom: 20px; }
+  .score-box {
+    flex: 1;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .score-box .label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+  .score-box .value { font-size: 36px; font-weight: 700; margin: 4px 0; }
+  .score-good { color: var(--good); }
+  .score-warn { color: var(--warn); }
+  .score-bad { color: var(--bad); }
+  .keyword-section { margin: 16px 0; }
+  .keyword-section h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: #334155;
+  }
+  .chip.matched { background: #14532d; color: #bbf7d0; }
+  .chip.missing { background: #7f1d1d; color: #fecaca; }
+  .preview {
+    background: white;
+    color: #1e293b;
+    padding: 24px;
+    border-radius: 8px;
+    margin-top: 12px;
+    font-family: Calibri, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .preview h2 { color: #1f3a5f; font-size: 13px; text-transform: uppercase; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; margin-top: 16px; }
+  .preview .name { font-size: 22px; font-weight: 700; text-align: center; margin: 0; }
+  .preview .contact { text-align: center; color: #64748b; margin: 4px 0 16px; }
+  .error {
+    background: #7f1d1d;
+    color: #fecaca;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+  .spinner {
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    animation: spin 0.8s linear infinite;
+    margin: 16px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading { display: none; text-align: center; }
+  .loading.visible { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>ATS Resume Builder</h1>
+    <p>Upload your CV + JD → get an ATS-optimized resume in Word format</p>
+    <div id="modeBadge" class="mode-badge local">checking mode…</div>
+  </header>
+
+  <div class="card">
+    <form id="resumeForm">
+      <div class="row">
+        <label for="job_role">Job Role / Title</label>
+        <div class="hint">e.g. Senior Data Engineer, Product Manager</div>
+        <input type="text" id="job_role" name="job_role" placeholder="Enter the job title you're applying for" />
+      </div>
+
+      <div class="row">
+        <label for="job_description">Job Description</label>
+        <div class="hint">Paste the full JD — more text means better keyword matching</div>
+        <textarea id="job_description" name="job_description" placeholder="Paste the entire job description here..." required></textarea>
+      </div>
+
+      <div class="row">
+        <label>Upload Your Current CV</label>
+        <div class="hint">Accepts .pdf, .docx, or .txt (max 8 MB)</div>
+        <label class="file-drop" id="fileDrop">
+          <input type="file" id="cv" name="cv" accept=".pdf,.docx,.txt" required />
+          <div class="file-drop-text" id="fileDropText">Click to choose a file or drag &amp; drop</div>
+        </label>
+      </div>
+
+      <button type="submit" id="submitBtn">Analyze &amp; Build ATS Resume</button>
+    </form>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <div>Parsing CV, matching keywords, building DOCX…</div>
+    </div>
+
+    <div id="errorBox"></div>
+  </div>
+
+  <div class="card results" id="results">
+    <div class="score-row">
+      <div class="score-box">
+        <div class="label">Original CV vs JD</div>
+        <div class="value" id="scoreBefore">—</div>
+      </div>
+      <div class="score-box">
+        <div class="label">ATS-Optimized Score</div>
+        <div class="value" id="scoreAfter">—</div>
+      </div>
+    </div>
+
+    <div class="keyword-section">
+      <h3 id="matchedTitle">Matched JD Keywords</h3>
+      <div class="chips" id="matchedChips"></div>
+    </div>
+
+    <div class="keyword-section">
+      <h3 id="missingTitle">Still Missing (consider adding manually)</h3>
+      <div class="chips" id="missingChips"></div>
+    </div>
+
+    <button class="secondary" id="downloadBtn">⬇ Download Word (.docx)</button>
+
+    <h3 style="margin-top: 24px;">Preview</h3>
+    <div class="preview" id="preview"></div>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById('resumeForm');
+  const fileInput = document.getElementById('cv');
+  const fileDrop = document.getElementById('fileDrop');
+  const fileDropText = document.getElementById('fileDropText');
+  const submitBtn = document.getElementById('submitBtn');
+  const loading = document.getElementById('loading');
+  const errorBox = document.getElementById('errorBox');
+  const results = document.getElementById('results');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) {
+      fileDropText.textContent = '✓ ' + fileInput.files[0].name;
+      fileDrop.classList.add('has-file');
+    }
+  });
+
+  // Drag & drop
+  ['dragover', 'dragenter'].forEach(ev => {
+    fileDrop.addEventListener(ev, e => { e.preventDefault(); fileDrop.classList.add('has-file'); });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    fileDrop.addEventListener(ev, e => { e.preventDefault(); });
+  });
+  fileDrop.addEventListener('drop', e => {
+    if (e.dataTransfer.files[0]) {
+      fileInput.files = e.dataTransfer.files;
+      fileDropText.textContent = '✓ ' + e.dataTransfer.files[0].name;
+      fileDrop.classList.add('has-file');
+    }
+  });
+
+  function scoreClass(val) {
+    if (val >= 85) return 'score-good';
+    if (val >= 60) return 'score-warn';
+    return 'score-bad';
+  }
+
+  function renderChips(container, items, klass) {
+    container.innerHTML = '';
+    if (!items || items.length === 0) {
+      container.innerHTML = '<span class="chip">None</span>';
+      return;
+    }
+    items.forEach(k => {
+      const span = document.createElement('span');
+      span.className = 'chip ' + klass;
+      span.textContent = k;
+      container.appendChild(span);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function renderPreview(data) {
+    const c = data.contact || {};
+    const contactLine = [c.email, c.phone, ...(c.links || [])].filter(Boolean).join(' | ');
+    let expHtml = '';
+    if (Array.isArray(data.experience) && data.experience.length) {
+      expHtml = '<h2>Professional Experience</h2>';
+      data.experience.forEach(blk => {
+        expHtml += `<p><strong>${escapeHtml(blk.header || '')}</strong></p>`;
+        if (Array.isArray(blk.bullets) && blk.bullets.length) {
+          expHtml += '<ul>' + blk.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('') + '</ul>';
+        }
+      });
+    } else {
+      expHtml = '<p style="color:#64748b; font-style: italic; margin-top:12px;">Experience, Education and other sections from your CV are preserved in the downloaded Word file.</p>';
+    }
+    const html = `
+      <div class="name">${escapeHtml(c.name || 'Your Name')}</div>
+      <div class="contact">${escapeHtml(contactLine || '')}</div>
+      ${data.summary ? `<h2>Professional Summary</h2><p>${escapeHtml(data.summary)}</p>` : ''}
+      ${data.skills && data.skills.length ? `<h2>Core Skills</h2><p>${escapeHtml(data.skills.join(', '))}</p>` : ''}
+      ${expHtml}
+    `;
+    document.getElementById('preview').innerHTML = html;
+  }
+
+  // Fetch current mode for badge
+  fetch('/status').then(r => r.json()).then(s => {
+    const badge = document.getElementById('modeBadge');
+    if (s.mode === 'openai') {
+      badge.className = 'mode-badge openai';
+      badge.textContent = `AI mode: OpenAI (${s.model})`;
+    } else {
+      badge.className = 'mode-badge local';
+      badge.textContent = 'Offline mode (no API key) — add OPENAI_API_KEY to .env for AI rewrite';
+    }
+  }).catch(() => {});
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBox.innerHTML = '';
+    results.classList.remove('visible');
+    submitBtn.disabled = true;
+    loading.classList.add('visible');
+
+    const formData = new FormData(form);
+    try {
+      const res = await fetch('/generate', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (!res.ok) {
+        errorBox.innerHTML = `<div class="error">${data.error || 'Something went wrong'}</div>`;
+      } else {
+        if (data.openai_error) {
+          errorBox.innerHTML = `<div class="warning">OpenAI call failed — falling back to offline mode. Reason: ${escapeHtml(data.openai_error)}</div>`;
+        } else {
+          errorBox.innerHTML = '';
+        }
+        const before = data.score_before;
+        const after = data.score_after;
+        const sb = document.getElementById('scoreBefore');
+        const sa = document.getElementById('scoreAfter');
+        sb.textContent = before + '%';
+        sa.textContent = after + '%';
+        sb.className = 'value ' + scoreClass(before);
+        sa.className = 'value ' + scoreClass(after);
+
+        renderChips(document.getElementById('matchedChips'), data.matched_keywords, 'matched');
+        renderChips(document.getElementById('missingChips'), data.missing_keywords, 'missing');
+        renderPreview(data);
+
+        downloadBtn.onclick = () => {
+          window.location.href = `/download/${data.download_token}`;
+        };
+
+        results.classList.add('visible');
+        results.scrollIntoView({ behavior: 'smooth' });
+      }
+    } catch (err) {
+      errorBox.innerHTML = `<div class="error">Network error: ${err.message}</div>`;
+    } finally {
+      submitBtn.disabled = false;
+      loading.classList.remove('visible');
+    }
+  });
+</script>
+</body>
+</html>
